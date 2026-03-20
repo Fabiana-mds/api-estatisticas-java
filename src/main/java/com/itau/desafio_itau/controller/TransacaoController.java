@@ -1,66 +1,73 @@
 package com.itau.desafio_itau.controller;
 
+import com.itau.desafio_itau.model.Estatisticas;
 import com.itau.desafio_itau.model.Transacao;
 import com.itau.desafio_itau.service.TransacaoService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
-import com.itau.desafio_itau.model.Estatisticas;
+import java.time.ZoneOffset;
 
 @RestController
-
+@RequestMapping
 public class TransacaoController {
 
-    // Aqui estamos "contratando" o serviço
+    private static final Logger log = LoggerFactory.getLogger(TransacaoController.class);
     private final TransacaoService transacaoService;
 
-    // Construtor: O Java liga o Controller ao Service automaticamente
     public TransacaoController(TransacaoService transacaoService) {
         this.transacaoService = transacaoService;
     }
 
+    @Operation(summary = "Recebe uma nova transação", description = "Valida e armazena transações para cálculo estatístico")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Transação aceita"),
+            @ApiResponse(responseCode = "422", description = "Valor inválido ou data futura"),
+            @ApiResponse(responseCode = "400", description = "Requisição inválida"),
+            @ApiResponse(responseCode = "204", description = "Campos obrigatórios ausentes")
+    })
     @PostMapping("/transacao")
     public ResponseEntity<Void> receberTransacao(@RequestBody Transacao transacao) {
 
-        // Se o objeto for nulo ou os campos internos forem nulos -> 204
         if (transacao == null || transacao.getValor() == null || transacao.getDataHora() == null) {
+            log.warn("Tentativa de registro com campos nulos.");
             return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
         }
 
-        // Validações de negócio- Regra: Valor não pode ser negativo -> 422
         if (transacao.getValor() < 0) {
+            log.warn("Transação rejeitada: valor negativo ({}).", transacao.getValor());
             return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).build();
         }
 
-        // Regra: Data não pode ser no futuro -> 422
         if (transacao.getDataHora().isAfter(OffsetDateTime.now())) {
+            log.warn("Transação rejeitada: data no futuro.");
             return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).build();
         }
 
-        // Ajuste de fuso horário para o cálculo (UTC)
-        transacao.setDataHora(transacao.getDataHora().withOffsetSameInstant(java.time.ZoneOffset.UTC));
+        // Normalização para UTC antes de salvar
+        transacao.setDataHora(transacao.getDataHora().withOffsetSameInstant(ZoneOffset.UTC));
 
-        // SE CHEGOU AQUI, É VÁLIDA: Mandamos o Service salvar!
         transacaoService.adicionarTransacao(transacao);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    @DeleteMapping("/transacao") // Novo Endpoint para limpar os dados!
+    @Operation(summary = "Limpa o histórico", description = "Remove todas as transações da memória")
+    @DeleteMapping("/transacao")
     public ResponseEntity<Void> deletarTransacoes() {
         transacaoService.limparTransacoes();
-        return ResponseEntity.status(HttpStatus.OK).build();
+        return ResponseEntity.ok().build();
     }
 
-    //Método Get para chamar as Estatisticas do Controller
-    @GetMapping("/estatistica") // Isso define o endereço GET /estatistica
+    @Operation(summary = "Obtém estatísticas", description = "Retorna o resumo das transações dos últimos 60 segundos")
+    @GetMapping("/estatistica")
     public ResponseEntity<Estatisticas> obterEstatisticas() {
-
-        // Chamamos o serviço para fazer as contas
-        Estatisticas stats = transacaoService.calcularEstatisticas();
-
-        // Entregamos o resultado com status 200 OK
-        return ResponseEntity.ok(stats);
+        return ResponseEntity.ok(transacaoService.calcularEstatisticas());
     }
 }

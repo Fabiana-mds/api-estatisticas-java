@@ -1,13 +1,17 @@
 package com.itau.desafio_itau.model;
 
-public class Estatisticas {
-    private long count;
-    private Double sum;
-    private Double avg;
-    private Double min;
-    private Double max;
+/**
+ * Representa o conjunto de estatísticas calculadas para as transações.
+ * Classe imutável para garantir a integridade dos dados calculados.
+ */
+public final class Estatisticas {
+    private final long count;
+    private final double sum;
+    private final double avg;
+    private final double min;
+    private final double max;
 
-    public Estatisticas(long count, Double sum, Double avg, Double min, Double max) {
+    public Estatisticas(long count, double sum, double avg, double min, double max) {
         this.count = count;
         this.sum = sum;
         this.avg = avg;
@@ -15,10 +19,9 @@ public class Estatisticas {
         this.max = max;
     }
 
-    // Getters (para o Spring conseguir ler e transformar em JSON)
     public long getCount() { return count; }
-    public Double getSum() { return sum; }
-    public Double getAvg() { return avg; }
-    public Double getMin() { return min; }
-    public Double getMax() { return max; }
+    public double getSum() { return sum; }
+    public double getAvg() { return avg; }
+    public double getMin() { return min; }
+    public double getMax() { return max; }
 }

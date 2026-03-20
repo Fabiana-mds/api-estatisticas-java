@@ -2,16 +2,23 @@ package com.itau.desafio_itau.model;
 
 import java.time.OffsetDateTime;
 
+/**
+ * Representa uma transação financeira recebida pela API.
+ * Os campos utilizam tipos Wrapper para permitir validações de nulidade.
+ */
 public class Transacao {
 
-    private Double valor; // 'D' maiúsculo permite que seja null
+    private Double valor;
     private OffsetDateTime dataHora;
 
-    // Construtor padrão (O Java precisa disso para transformar JSON em código)
     public Transacao() {
     }
 
-    // Getters e Setters (São as portinhas para ler e escrever os dados)
+    public Transacao(Double valor, OffsetDateTime dataHora) {
+        this.valor = valor;
+        this.dataHora = dataHora;
+    }
+
     public Double getValor() {
         return valor;
     }
@@ -20,11 +27,11 @@ public class Transacao {
         this.valor = valor;
     }
 
-    public java.time.OffsetDateTime getDataHora() {
+    public OffsetDateTime getDataHora() {
         return dataHora;
     }
 
-    public void setDataHora(java.time.OffsetDateTime dataHora) {
+    public void setDataHora(OffsetDateTime dataHora) {
         this.dataHora = dataHora;
     }
 }

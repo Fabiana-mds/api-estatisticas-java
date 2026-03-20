@@ -1,63 +1,63 @@
 package com.itau.desafio_itau.service;
 
-//Biblioteca Spring
 import com.itau.desafio_itau.model.Transacao;
+import com.itau.desafio_itau.model.Estatisticas;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-//Bibliotecas para Arrays
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
 
-//Bibliotecas para calcular estatisticas
-import java.util.DoubleSummaryStatistics;
-import java.time.OffsetDateTime;
-import com.itau.desafio_itau.model.Estatisticas;
-
-@Service // Isso avisa ao Java que esta classe é o "cérebro" da aplicação
+@Service
 public class TransacaoService {
 
-    // Criamos uma lista na memória do PC para guardar as transações
-    private final List<Transacao> listaTransacoes = new ArrayList<>();
+    private static final Logger log = LoggerFactory.getLogger(TransacaoService.class);
 
-    // Método para salvar a transação na lista
+    @Value("${app.estatisticas.tempo-segundos:60}")
+    private int tempoSegundos;
+
+    /**
+     * Utilização de lista sincronizada para garantir thread-safety em operações de memória.
+     * Desafio Extra: Performance e Segurança.
+     */
+    private final List<Transacao> listaTransacoes = Collections.synchronizedList(new ArrayList<>());
+
     public void adicionarTransacao(Transacao transacao) {
         listaTransacoes.add(transacao);
-        System.out.println("Transação salva com sucesso! Total na lista: " + listaTransacoes.size());
+        log.info("Transação registrada com sucesso. Total acumulado: {}", listaTransacoes.size());
     }
 
-    // Método para apagar tudo (o Itaú pediu o endpoint DELETE /transacao)
     public void limparTransacoes() {
         listaTransacoes.clear();
-        System.out.println("Memória limpa!");
+        log.info("Histórico de transações limpo com sucesso.");
     }
 
-    //Método para calculo das Estatisticas
+    /**
+     * Calcula estatísticas das transações baseadas no intervalo configurado.
+     * Utiliza Java Streams para processamento em O(n).
+     */
     public Estatisticas calcularEstatisticas() {
-        // Forçamos o 'agora' a ser em UTC (o padrão universal Z)
-        OffsetDateTime agora = OffsetDateTime.now(java.time.ZoneOffset.UTC);
-        OffsetDateTime limiteTempo = agora.minusSeconds(60);
+        long inicio = System.currentTimeMillis();
 
-        System.out.println("--- Início do Cálculo (MODO UTC) ---");
-        System.out.println("Hora atual (UTC): " + agora);
-        System.out.println("Ponto de corte (UTC): " + limiteTempo);
-        System.out.println("Total de transações na lista: " + listaTransacoes.size());
+        OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
+        OffsetDateTime limiteTempo = agora.minusSeconds(tempoSegundos);
 
-        // Vamos ver o que tem dentro da lista antes de filtrar
-        for (Transacao t : listaTransacoes) {
-            System.out.println("Transação na lista: Valor=" + t.getValor() + " Hora=" + t.getDataHora());
-        }
+        log.debug("Iniciando processamento estatístico. Limite temporal: {}", limiteTempo);
 
-        // Filtrando as transações dos últimos 60 segundos
         DoubleSummaryStatistics stats = listaTransacoes.stream()
-                .filter(t -> t.getDataHora().isAfter(limiteTempo)) // Só as recentes
-                .mapToDouble(Transacao::getValor) // Pega só os valores
-                .summaryStatistics(); // Faz a mágica da matemática
+                .filter(t -> t.getDataHora().isAfter(limiteTempo))
+                .mapToDouble(Transacao::getValor)
+                .summaryStatistics();
 
-        System.out.println("Total após o filtro: " + stats.getCount());
-        System.out.println("--- Fim do Cálculo ---");
+        long tempoExecucao = System.currentTimeMillis() - inicio;
+        log.info("Estatísticas calculadas em {}ms para {} registros.", tempoExecucao, stats.getCount());
 
-        // Se não houver nada, o Java coloca valores infinitos no min/max.
-        // O Itaú quer que retorne 0 nesse caso.
         if (stats.getCount() == 0) {
             return new Estatisticas(0, 0.0, 0.0, 0.0, 0.0);
         }
@@ -71,7 +71,6 @@ public class TransacaoService {
         );
     }
 }
-
 
 
 

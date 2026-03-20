@@ -4,8 +4,12 @@ import com.itau.desafio_itau.model.Estatisticas;
 import com.itau.desafio_itau.model.Transacao;
 import com.itau.desafio_itau.service.TransacaoService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class TransacaoServiceTest {
@@ -14,39 +18,56 @@ class TransacaoServiceTest {
 
     @BeforeEach
     void setup() {
-        // Antes de cada teste, criamos um serviço novo e limpo
         service = new TransacaoService();
     }
 
     @Test
+    @DisplayName("Deve calcular estatísticas com sucesso para transações recentes")
     void deveCalcularEstatisticasComSucesso() {
-        // GIVEN (Dado que temos uma transação de 100 reais agora)
-        Transacao t1 = new Transacao();
-        t1.setValor(100.0);
-        t1.setDataHora(OffsetDateTime.now());
-        service.adicionarTransacao(t1);
+        // Arrange
+        OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
+        service.adicionarTransacao(new Transacao(100.0, agora));
+        service.adicionarTransacao(new Transacao(50.0, agora.minusSeconds(10)));
 
-        // WHEN (Quando pedimos as estatísticas)
+        // Act
         Estatisticas stats = service.calcularEstatisticas();
 
-        // THEN (Então o count deve ser 1 e a soma 100)
-        assertEquals(1, stats.getCount(), "O total de transações deveria ser 1");
-        assertEquals(100.0, stats.getSum(), "A soma deveria ser 100.0");
+        // Assert
+        assertAll("Verificando cálculos estatísticos",
+                () -> assertEquals(2, stats.getCount(), "Quantidade total incorreta"),
+                () -> assertEquals(150.0, stats.getSum(), "Soma total incorreta"),
+                () -> assertEquals(75.0, stats.getAvg(), "Média incorreta"),
+                () -> assertEquals(50.0, stats.getMin(), "Valor mínimo incorreto"),
+                () -> assertEquals(100.0, stats.getMax(), "Valor máximo incorreto")
+        );
     }
 
     @Test
-    void deveIgnorarTransacoesMaisAntigasQue60Segundos() {
-        // GIVEN (Uma transação de 50 reais feita há 2 minutos atrás)
-        Transacao antiga = new Transacao();
-        antiga.setValor(50.0);
-        antiga.setDataHora(OffsetDateTime.now().minusMinutes(2));
-        service.adicionarTransacao(antiga);
+    @DisplayName("Deve ignorar transações fora da janela de 60 segundos")
+    void deveIgnorarTransacoesForaDaJanela() {
+        // Arrange
+        OffsetDateTime antiga = OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(61);
+        service.adicionarTransacao(new Transacao(50.0, antiga));
 
-        // WHEN
+        // Act
         Estatisticas stats = service.calcularEstatisticas();
 
-        // THEN (O count deve ser 0 porque ela é velha!)
-        assertEquals(0, stats.getCount(), "Transações antigas devem ser ignoradas");
-        assertEquals(0.0, stats.getSum());
+        // Assert
+        assertEquals(0, stats.getCount(), "Transações expiradas não foram filtradas");
+        assertEquals(0.0, stats.getSum(), "Soma deveria ser zero para lista vazia");
+    }
+
+    @Test
+    @DisplayName("Deve limpar o histórico de transações com sucesso")
+    void deveLimparTransacoes() {
+        // Arrange
+        service.adicionarTransacao(new Transacao(10.0, OffsetDateTime.now()));
+
+        // Act
+        service.limparTransacoes();
+        Estatisticas stats = service.calcularEstatisticas();
+
+        // Assert
+        assertEquals(0, stats.getCount(), "A lista deveria estar vazia após o clear");
     }
 }
